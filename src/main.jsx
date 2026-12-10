@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Activity, Atom, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Compass, Expand, FlaskConical, Globe2, GraduationCap, HeartPulse, Layers3, Lightbulb, Maximize2, Menu, Microscope, Moon, Pause, Play, RotateCcw, Search, Settings2, Sparkles, Sun, Volume2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import './styles.css';
+import { boards, buildCurriculum } from './curriculum.js';
 
 const subjects = [
   { id:'all', name:'Explore all', icon:Compass, color:'#8b7cff' },
@@ -97,11 +98,11 @@ function ModelStage({lesson,playing,resetKey,zoom,setZoom,parameter,fullscreen,s
  const mount=useRef(null), sceneState=useRef({});
  useEffect(()=>{
   const el=mount.current;if(!el)return;
-  const scene=new THREE.Scene();scene.background=new THREE.Color('#0c1422');
+  const scene=new THREE.Scene();scene.background=new THREE.Color('#f3f5f9');
   const camera=new THREE.PerspectiveCamera(38,el.clientWidth/el.clientHeight,.1,100);camera.position.set(0,0,7.3);
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.setSize(el.clientWidth,el.clientHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;el.appendChild(renderer.domElement);
-  scene.add(new THREE.HemisphereLight('#dceaff','#26334b',2));const key=new THREE.DirectionalLight('#ffffff',3.2);key.position.set(4,5,6);scene.add(key);const rim=new THREE.PointLight('#7868ff',18,14);rim.position.set(-4,1,3);scene.add(rim);
-  const grid=new THREE.GridHelper(12,24,'#243750','#1a2a40');grid.position.y=-1.65;scene.add(grid);
+  scene.add(new THREE.HemisphereLight('#ffffff','#cbd3df',2.4));const key=new THREE.DirectionalLight('#ffffff',3.8);key.position.set(4,5,6);scene.add(key);const rim=new THREE.PointLight('#9aa8c0',8,14);rim.position.set(-4,1,3);scene.add(rim);
+  const grid=new THREE.GridHelper(12,24,'#d6dce6','#e8ebf1');grid.position.y=-1.65;scene.add(grid);
   const root=new THREE.Group();scene.add(root);const state={};buildModel(lesson.kind,root,state);sceneState.current={root,state,scene,camera,renderer,parameter};
   const realModels={
    heart:'https://cdn.mint.gg/owned-artifacts/01c793026d3ffbf232cfe568c4e4cf75a2b1bb016ddf5130b6376fb3b194b441',
@@ -127,8 +128,48 @@ function ModelStage({lesson,playing,resetKey,zoom,setZoom,parameter,fullscreen,s
  return <div className={'model-stage '+(fullscreen?'stage-full':'')} ref={mount}><div className="stage-hint"><span className="drag-dot"/> DRAG TO ROTATE <span>·</span> SCROLL TO EXPLORE</div><div className="stage-controls"><button onClick={()=>setZoom(Math.min(1.7,zoom+.12))} aria-label="Zoom in"><ZoomIn size={16}/></button><button onClick={()=>setZoom(Math.max(.7,zoom-.12))} aria-label="Zoom out"><ZoomOut size={16}/></button><button onClick={()=>setFullscreen(!fullscreen)} aria-label="Fullscreen"><Maximize2 size={16}/></button></div></div>;
 }
 
+
+function CurriculumHub(){
+ const [classNumber,setClassNumber]=useState(6);
+ const [board,setBoard]=useState('ICSE');
+ const [subjectId,setSubjectId]=useState('science');
+ const [topicIndex,setTopicIndex]=useState(0);
+ const [answers,setAnswers]=useState({});
+ const [submitted,setSubmitted]=useState(false);
+ const [showQuiz,setShowQuiz]=useState(false);
+ const curriculum=useMemo(()=>buildCurriculum(classNumber),[classNumber]);
+ const subject=curriculum.find(s=>s.id===subjectId)||curriculum[0];
+ const topic=subject.topics[Math.min(topicIndex,subject.topics.length-1)];
+ const questions=topic.quiz;
+ const score=questions.reduce((n,q,i)=>n+(answers[i]===q.c?1:0),0);
+ const chooseSubject=id=>{setSubjectId(id);setTopicIndex(0);setAnswers({});setSubmitted(false);setShowQuiz(false);};
+ const chooseClass=e=>{setClassNumber(Number(e.target.value));setTopicIndex(0);setAnswers({});setSubmitted(false);setShowQuiz(false);};
+ const chooseTopic=i=>{setTopicIndex(i);setAnswers({});setSubmitted(false);setShowQuiz(false);};
+ return <section className="curriculum-hub">
+  <div className="curriculum-head"><div><span className="curriculum-kicker">CURRICULUM LIBRARY</span><h2>Study by class and subject</h2><p>Select your board and class. Topic lists are organised by learning level.</p></div>
+   <div className="curriculum-selectors"><label>Board<select value={board} onChange={e=>setBoard(e.target.value)}>{boards.map(b=><option key={b}>{b}</option>)}</select></label><label>Class<select value={classNumber} onChange={chooseClass}>{Array.from({length:12},(_,i)=>i+1).map(n=><option value={n} key={n}>Class {n}</option>)}</select></label></div>
+  </div>
+  <div className="board-note"><b>{board} · Class {classNumber}</b><span>Use the board selector to organise your study. Chapter names and order may vary by textbook and academic year; check your school's prescribed syllabus.</span></div>
+  <div className="curriculum-body">
+   <nav className="curriculum-subjects" aria-label="Curriculum subjects">{curriculum.map(s=><button key={s.id} className={subjectId===s.id?'curriculum-subject active':'curriculum-subject'} onClick={()=>chooseSubject(s.id)}>{s.name}<span>{s.topics.length}</span></button>)}</nav>
+   <div className="topic-list"><div className="topic-list-head"><h3>{subject.name}</h3><span>{subject.topics.length} topics</span></div>{subject.topics.map((t,i)=><button key={t.id} className={topicIndex===i?'topic-row chosen':'topic-row'} onClick={()=>chooseTopic(i)}><span className="topic-number">{String(i+1).padStart(2,'0')}</span><span>{t.title}</span><span className="topic-arrow">›</span></button>)}</div>
+   <article className="topic-detail">
+    <div className="topic-meta">CLASS {classNumber} · {subject.name.toUpperCase()}</div><h3>{topic.title}</h3><p className="topic-description">{topic.description}</p>
+    <h4>Learning objectives</h4><ul className="objective-list">{topic.keyIdeas.map((idea,i)=><li key={i}>{idea}</li>)}</ul>
+    <div className="classroom-activity"><b>Classroom activity</b><p>{topic.activity}</p></div>
+    <div className="topic-actions"><button className="quiz-start" onClick={()=>{setShowQuiz(true);setSubmitted(false);setAnswers({});}}>Start topic quiz <span>({questions.length} questions)</span></button><span className="quiz-caption">Check your understanding</span></div>
+    {showQuiz&&<div className="quiz-panel"><div className="quiz-heading"><div><span className="curriculum-kicker">PRACTICE CHECK</span><h4>{topic.title} quiz</h4></div><button className="quiz-reset" onClick={()=>{setAnswers({});setSubmitted(false);}}>Reset</button></div>
+     {questions.map((q,i)=><div className="quiz-question" key={i}><b>{i+1}. {q.q}</b><div className="quiz-options">{q.a.map((option,j)=><label key={j} className={(submitted&&j===q.c?'correct-option ':'')+(submitted&&answers[i]===j&&j!==q.c?'wrong-option ':'')+(answers[i]===j?' selected-option':'')}><input type="radio" name={'q'+i} checked={answers[i]===j} disabled={submitted} onChange={()=>setAnswers(a=>({...a,[i]:j}))}/><span>{option}</span></label>)}</div>{submitted&&<p className="answer-explanation">{answers[i]===q.c?'Correct. ':'Not quite. '}{q.why}</p>}</div>)}
+     {!submitted?<button className="submit-quiz" disabled={Object.keys(answers).length!==questions.length} onClick={()=>setSubmitted(true)}>Submit answers</button>:<div className="quiz-result"><b>Score: {score} / {questions.length}</b><span>{score===questions.length?'Excellent work.':score>=3?'Good effort. Review the explanations and try again.':'Review the topic notes, then retake the quiz.'}</span><button onClick={()=>{setAnswers({});setSubmitted(false);}}>Try again</button></div>}
+    </div>}
+   </article>
+  </div>
+  <div className="curriculum-footnote">This is a broad study framework for CBSE, ICSE, NCERT-based and state-board learners. Compare it with the latest official syllabus issued by your board.</div>
+ </section>;
+}
+
 function App(){
- const [activeSubject,setActiveSubject]=useState('all'),[selected,setSelected]=useState(lessons[0]),[query,setQuery]=useState(''),[playing,setPlaying]=useState(true),[zoom,setZoom]=useState(1),[parameter,setParameter]=useState(1),[resetKey,setResetKey]=useState(0),[tab,setTab]=useState('explore'),[showNotes,setShowNotes]=useState(false),[completed,setCompleted]=useState([]),[dark,setDark]=useState(true),[mobileMenu,setMobileMenu]=useState(false),[tip,setTip]=useState(0);
+ const [activeSubject,setActiveSubject]=useState('all'),[selected,setSelected]=useState(lessons[0]),[query,setQuery]=useState(''),[playing,setPlaying]=useState(true),[zoom,setZoom]=useState(1),[parameter,setParameter]=useState(1),[resetKey,setResetKey]=useState(0),[tab,setTab]=useState('explore'),[showNotes,setShowNotes]=useState(false),[completed,setCompleted]=useState([]),[dark,setDark]=useState(false),[mobileMenu,setMobileMenu]=useState(false),[tip,setTip]=useState(0);
  const filtered=useMemo(()=>lessons.filter(l=>(activeSubject==='all'||l.subject===activeSubject)&&((l.title+' '+l.tag+' '+l.desc).toLowerCase().includes(query.toLowerCase()))),[activeSubject,query]);
  const subject=subjects.find(s=>s.id===selected.subject)||subjects[1];
  const done=completed.includes(selected.id);
@@ -136,11 +177,11 @@ function App(){
  const markDone=()=>setCompleted(c=>c.includes(selected.id)?c:[...c,selected.id]);
  const tips=['Try dragging the model to inspect it from every angle.','Press play to see the model come alive.','Use the learning steps to guide your exploration.'];
  return <div className={dark?'app':'app light'}>
-  <header className="topbar"><a className="brand" href="#"><span className="brand-mark"><Sparkles size={19}/></span><span>nameless<span className="brand-muted">labs</span></span><span className="brand-pill">LEARN</span></a><div className="top-center"><span className="live-dot"/> INTERACTIVE LEARNING LAB</div><div className="top-actions"><button className="icon-btn theme-btn" onClick={()=>setDark(!dark)} title="Toggle theme">{dark?<Sun size={17}/>:<Moon size={17}/>}</button><a className="top-link" href="https://github.com/Vexedhere/namelesslabs" target="_blank" rel="noreferrer">Open source ↗</a><button className="mobile-menu" onClick={()=>setMobileMenu(!mobileMenu)}><Menu size={19}/></button></div></header>
+  <header className="topbar"><a className="brand" href="#"><span className="brand-mark"><Sparkles size={19}/></span><span>nameless<span className="brand-muted">labs</span></span><span className="brand-pill">ACADEMIC</span></a><div className="top-center"><span className="live-dot"/> INTERACTIVE LEARNING LAB</div><div className="top-actions"><button className="icon-btn theme-btn" onClick={()=>setDark(!dark)} title="Toggle theme">{dark?<Sun size={17}/>:<Moon size={17}/>}</button><a className="top-link" href="https://github.com/Vexedhere/namelesslabs" target="_blank" rel="noreferrer">Open source ↗</a><button className="mobile-menu" onClick={()=>setMobileMenu(!mobileMenu)}><Menu size={19}/></button></div></header>
   <div className="layout">
    <aside className={'sidebar '+(mobileMenu?'sidebar-open':'')}><div className="side-top"><div className="side-label">YOUR LAB</div><div className="side-intro"><div className="side-orb"><Atom size={22}/></div><div><strong>Explore & discover</strong><span>Curiosity starts here</span></div></div><div className="side-label subjects-label">SUBJECTS</div><nav>{subjects.map(s=>{const Icon=s.icon;return <button key={s.id} className={'nav-item '+(activeSubject===s.id?'nav-active':'')} onClick={()=>{setActiveSubject(s.id);setTab('explore');setMobileMenu(false);}}><Icon size={17} style={{color:s.color}}/><span>{s.name}</span><span className="nav-count">{s.id==='all'?lessons.length:lessons.filter(l=>l.subject===s.id).length}</span></button>})}</nav></div><div className="sidebar-bottom"><div className="free-card"><div className="free-icon"><Sparkles size={16}/></div><strong>Curiosity is free.</strong><p>Explore every model. No account, no paywall.</p><span className="free-tag">✦ FREE FOR EVERYONE</span></div><div className="side-footer"><span>MADE FOR THE CURIOUS</span><span>© NAMELESS LABS</span></div></div></aside>
-   <main className="main"><div className="page-heading"><div><div className="eyebrow"><span>THE DIGITAL LAB</span><span className="eyebrow-line"/></div><h1>Make ideas <em>click.</em></h1><p>Explore the science of everything with interactive 3D models, experiments and simulations.</p></div><div className="progress-chip"><div className="progress-ring"><span>{completed.length}</span></div><div><b>Discoveries made</b><small>Out of {lessons.length} explorations</small></div></div></div>
-    <div className="content-grid"><section className="library"><div className="section-head"><div><h2>Explore the library</h2><span>{filtered.length} interactive {filtered.length===1?'experience':'experiences'}</span></div><div className="search-box"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a model..."/>{query&&<button onClick={()=>setQuery('')}><X size={13}/></button>}</div></div>
+   <main className="main"><div className="page-heading"><div><div className="eyebrow"><span>THE DIGITAL LAB</span><span className="eyebrow-line"/></div><h1>Learning <em>resources.</em></h1><p>Choose your class and curriculum to study topics, explore visual models and practise with quizzes.</p></div><div className="progress-chip"><div className="progress-ring"><span>{completed.length}</span></div><div><b>Discoveries made</b><small>Out of {lessons.length} explorations</small></div></div></div>
+    <CurriculumHub/><div className="content-grid"><section className="library"><div className="section-head"><div><h2>Explore the library</h2><span>{filtered.length} interactive {filtered.length===1?'experience':'experiences'}</span></div><div className="search-box"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a model..."/>{query&&<button onClick={()=>setQuery('')}><X size={13}/></button>}</div></div>
      <div className="subject-chips">{subjects.slice(0,7).map(s=><button key={s.id} className={activeSubject===s.id?'chip selected-chip':'chip'} onClick={()=>setActiveSubject(s.id)}>{s.name}</button>)}<button className="chip more-chip" onClick={()=>setActiveSubject('all')}>All subjects <ChevronDown size={13}/></button></div>
      <div className="lesson-list">{filtered.map(l=>{const s=subjects.find(x=>x.id===l.subject);const Icon=s.icon;return <button key={l.id} className={'lesson-card '+(selected.id===l.id?'lesson-selected':'')} onClick={()=>selectLesson(l)}><span className="lesson-icon" style={{'--accent':s.color}}><Icon size={19}/></span><span className="lesson-copy"><b>{l.title}</b><small>{s.name} <i>·</i> {l.tag}</small></span><span className="lesson-time">{completed.includes(l.id)?'✓ DONE':l.time}</span><ChevronRight className="lesson-arrow" size={16}/></button>})}{!filtered.length&&<div className="empty-state"><Search size={24}/><b>No models found</b><span>Try another search or subject.</span></div>}</div>
     </section>
@@ -151,7 +192,7 @@ function App(){
      {showNotes&&<div className="guide-panel"><div className="guide-head"><div><span className="eyebrow-small">YOUR FIELD GUIDE</span><h3>What to look for</h3></div><button onClick={()=>setShowNotes(false)}><X size={17}/></button></div><div className="guide-grid"><div><b>Explore these ideas</b><ul>{selected.learn.map((x,i)=><li key={i}>{x}</li>)}</ul></div><div><b>Try this</b><ol>{selected.steps.map((x,i)=><li key={i}>{x}</li>)}</ol></div></div></div>}
      <div className="bottom-panels"><div className="learn-card"><div className="panel-icon"><Lightbulb size={17}/></div><div><b>Little tip, big discovery</b><p>{tips[tip%tips.length]}</p></div><button onClick={()=>setTip(t=>t+1)} aria-label="Next tip"><ChevronRight size={17}/></button></div><div className="complete-card"><div><span className="complete-kicker">YOUR PROGRESS</span><b>{done?'Exploration complete!':'Finished exploring?'}</b><small>{done?'Nice work. On to the next discovery.':'Mark this model as explored.'}</small></div><button className={done?'done-button':'complete-button'} onClick={markDone}>{done?'✓ Explored':'Mark explored'}</button></div></div>
     </section></div>
-    <footer className="main-footer"><span>✦ KEEP ASKING WHY.</span><span>BUILT BY NAMELESS LABS <i>·</i> LEARNING SHOULD BE LIMITLESS.</span></footer>
+    <footer className="main-footer"><span>LEARN · UNDERSTAND · PRACTISE</span><span>NAMELESS LABS <i>·</i> OPEN LEARNING RESOURCES</span></footer>
    </main>
   </div>
  </div>
