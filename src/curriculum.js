@@ -1,3 +1,4 @@
+import { buildTopicQuiz } from './topicQuiz.js';
 export const boards = ['CBSE','ICSE','NCERT','Andhra Pradesh State Board','Telangana State Board','Other State Board'];
 
 export const curriculumSubjects = [
@@ -170,7 +171,7 @@ export function buildCurriculum(classNumber) {
     `Apply the idea to a new situation and explain your reasoning.`
    ],
    activity:`Create a labelled example, diagram or short explanation about ${title.toLowerCase()}. Compare your work with a classmate and improve it using evidence.`,
-   quiz:quizBank[subject.id] || (['physics','chemistry','biology'].includes(subject.id)?quizBank.science:['history','geography','civics','economics'].includes(subject.id)?quizBank.social:quizBank.art)
+   quiz:buildTopicQuiz(subject.id,title,classNumber,index)
   }))
  }));
 }
