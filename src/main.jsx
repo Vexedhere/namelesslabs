@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Activity, Atom, BookOpen, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Compass, Expand, FlaskConical, Globe2, GraduationCap, HeartPulse, Layers3, Lightbulb, Maximize2, Menu, Microscope, Moon, Pause, Play, RotateCcw, Search, Settings2, Sparkles, Sun, Volume2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import './styles.css';
 
@@ -19,6 +20,7 @@ const subjects = [
 ];
 
 const lessons = [
+ {id:'anatomy',subject:'biology',title:'Human muscular anatomy',tag:'Real 3D anatomy',level:'Intermediate',time:'6 min',desc:'Inspect a detailed anatomical teaching figure with realistic surface textures.',kind:'anatomy',learn:['This is a static anatomical teaching model, not a diagnostic reference.','Rotate the figure to inspect its front, side and back.','Compare major muscle groups and their positions.'],steps:['Rotate the model slowly','Inspect the muscle groups','Compare front and back views']},
  {id:'heart',subject:'biology',title:'The human heart',tag:'Anatomy',level:'Intermediate',time:'5 min',desc:'Explore the four chambers and follow the path of blood through the heart.',kind:'heart',learn:['The heart has four chambers: two atria and two ventricles.','The right side sends oxygen-poor blood to the lungs.','The left side pumps oxygen-rich blood around the body.'],steps:['Find the four chambers','Follow the blue path to the lungs','Trace the red path back to the body']},
  {id:'cell',subject:'biology',title:'Inside an animal cell',tag:'Cell biology',level:'Beginner',time:'4 min',desc:'Dive inside a cell and discover the tiny structures that keep it alive.',kind:'cell',learn:['The nucleus stores genetic instructions.','Mitochondria release usable energy for the cell.','The cell membrane controls what enters and leaves.'],steps:['Locate the nucleus','Find the mitochondria','Inspect the cell membrane']},
  {id:'eye',subject:'biology',title:'How the human eye works',tag:'Human body',level:'Beginner',time:'4 min',desc:'See how light travels through the eye and reaches the retina.',kind:'eye',learn:['The cornea and lens focus incoming light.','The retina converts light into nerve signals.','The optic nerve carries signals to the brain.'],steps:['Inspect the cornea','Find the lens','Follow the optic nerve']},
@@ -44,7 +46,7 @@ function sphere(group, color, radius, x,y,z, detail=24) { return addMesh(group,n
 function torus(group,color,r,tube,x=0,y=0,z=0) { return addMesh(group,new THREE.TorusGeometry(r,tube,12,80),makeMaterial(color,.4,.25),x,y,z); }
 
 function buildModel(kind, root, state) {
- const g=new THREE.Group(); root.add(g); const mats={blue:makeMaterial('#4da9ff'),red:makeMaterial('#ff657d'),gold:makeMaterial('#ffc56e'),purple:makeMaterial('#a98bff'),green:makeMaterial('#5bd6ad'),white:makeMaterial('#e8edf8'),dark:makeMaterial('#26334a')};
+ const g=new THREE.Group(); root.add(g); if(['heart','eye','anatomy'].includes(kind)) return g; const mats={blue:makeMaterial('#4da9ff'),red:makeMaterial('#ff657d'),gold:makeMaterial('#ffc56e'),purple:makeMaterial('#a98bff'),green:makeMaterial('#5bd6ad'),white:makeMaterial('#e8edf8'),dark:makeMaterial('#26334a')};
  if(kind==='solar'||kind==='moon'){
   sphere(g,'#ffbf59',kind==='moon'?.01:.66,0,0,0,32);
   if(kind==='solar'){ const colors=['#8b9bab','#d89a69','#5c9de8','#c76d54','#d6ad82','#e5c88f','#78c7d1','#557bd1']; const sizes=[.12,.17,.19,.14,.34,.28,.23,.22]; const ds=[1.1,1.55,2.05,2.65,3.45,4.25,5.05,5.85]; state.orbiters=[]; ds.forEach((d,i)=>{torus(g,'#8290aa',d,.006,0,0,0).rotation.x=Math.PI/2; const p=new THREE.Group();g.add(p);sphere(p,colors[i],sizes[i],d,0,0);state.orbiters.push({p,d,speed:.18/(i+1)});}); }
@@ -101,6 +103,20 @@ function ModelStage({lesson,playing,resetKey,zoom,setZoom,parameter,fullscreen,s
   scene.add(new THREE.HemisphereLight('#dceaff','#26334b',2));const key=new THREE.DirectionalLight('#ffffff',3.2);key.position.set(4,5,6);scene.add(key);const rim=new THREE.PointLight('#7868ff',18,14);rim.position.set(-4,1,3);scene.add(rim);
   const grid=new THREE.GridHelper(12,24,'#243750','#1a2a40');grid.position.y=-1.65;scene.add(grid);
   const root=new THREE.Group();scene.add(root);const state={};buildModel(lesson.kind,root,state);sceneState.current={root,state,scene,camera,renderer,parameter};
+  const realModels={
+   heart:'https://cdn.mint.gg/owned-artifacts/01c793026d3ffbf232cfe568c4e4cf75a2b1bb016ddf5130b6376fb3b194b441',
+   eye:'https://cdn.mint.gg/owned-artifacts/b73fb12ed8b3bcd9817ca430bfd30ef80fc65a09293ab2f33a143c9448b9a98e',
+   anatomy:'https://cdn.mint.gg/owned-artifacts/d4d8fcc1b4b23ef009d49ce44d6f3e1d6e05b5e3e33be3421f686c38a6518cbf'
+  };
+  if(realModels[lesson.id]){
+   const loader=new GLTFLoader();
+   loader.load(realModels[lesson.id],(gltf)=>{
+    if(!el.isConnected)return;
+    root.clear();
+    const model=gltf.scene;const box=new THREE.Box3().setFromObject(model);const center=box.getCenter(new THREE.Vector3());const size=box.getSize(new THREE.Vector3());
+    model.position.sub(center);const maxDim=Math.max(size.x,size.y,size.z)||1;model.scale.setScalar(3.1/maxDim);root.add(model);
+   },undefined,(error)=>console.error('Could not load educational 3D model:',error));
+  }
   let dragging=false,px=0,py=0;const down=e=>{dragging=true;px=e.clientX;py=e.clientY;};const up=()=>dragging=false;const move=e=>{if(!dragging)return;root.rotation.y+=(e.clientX-px)*.008;root.rotation.x+=(e.clientY-py)*.008;px=e.clientX;py=e.clientY;};el.addEventListener('pointerdown',down);window.addEventListener('pointerup',up);el.addEventListener('pointermove',move);
   const resize=()=>{if(!el.clientWidth||!el.clientHeight)return;camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight);};const ro=new ResizeObserver(resize);ro.observe(el);
   let frame=0;const animate=()=>{frame=requestAnimationFrame(animate);if(playing){if(state.orbiters)state.orbiters.forEach(o=>o.p.rotation.y+=o.speed*.008*(sceneState.current.parameter||1));if(state.pivot){state.pivot.scale.y=sceneState.current.parameter||1;state.pivot.rotation.z=Math.sin(performance.now()*.001)*.42;}if(state.rotor)state.rotor.rotation.y+=.025;if(state.wave){const a=state.wave.geometry.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i);a.setY(i,Math.sin((i/a.count)*Math.PI*8+performance.now()*.003*(sceneState.current.parameter||1))*.55);}a.needsUpdate=true;}if(lesson.kind==='heart')root.scale.setScalar(1+Math.sin(performance.now()*.008)*.025); }renderer.render(scene,camera);};animate();
