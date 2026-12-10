@@ -43,7 +43,7 @@ const questionSets = {
  ]
 };
 export function buildTopicQuiz(subjectId,title,classNumber,topicIndex) {
- const group=["physics","chemistry","biology","science"].includes(subjectId)?"science":
+ const group=subjectId==="mathematics"?"math":["physics","chemistry","biology","science"].includes(subjectId)?"science":
   ["history","geography","civics","economics","social"].includes(subjectId)?"social":
   ["mathematics","english","computer"].includes(subjectId)?subjectId:"art";
  const items=questionSets[group];
